@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maze-Solving Robot Simulator</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --bg: #07111d;
+      --card: rgba(15, 23, 42, 0.95);
+      --surface: #111827;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-dark: #1d4ed8;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --border: rgba(148, 163, 184, 0.15);
+    }
+
+    html, body {
+      min-height: 100%;
+      margin: 0;
+      background: radial-gradient(circle at top left, rgba(96, 165, 250, 0.22), transparent 28%),
+                  radial-gradient(circle at bottom right, rgba(168, 85, 247, 0.14), transparent 20%),
+                  linear-gradient(180deg, #020617 0%, #0b1220 100%);
+      color: var(--text);
+    }
+
+    body {
+      padding: 24px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    * { box-sizing: border-box; }
+
+    .background-bubbles {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    .bubble {
+      position: absolute;
+      border-radius: 50%;
+      opacity: 0.18;
+      filter: blur(8px);
+      animation: floatBubble 18s linear infinite;
+    }
+
+    .bubble:nth-child(1) { width: 180px; height: 180px; background: rgba(56, 189, 248, 0.22); top: 10%; left: 8%; animation-duration: 22s; }
+    .bubble:nth-child(2) { width: 120px; height: 120px; background: rgba(192, 132, 252, 0.18); top: 20%; right: 12%; animation-duration: 20s; animation-delay: 2s; }
+    .bubble:nth-child(3) { width: 220px; height: 220px; background: rgba(59, 130, 246, 0.16); bottom: 18%; left: 15%; animation-duration: 24s; animation-delay: 1s; }
+    .bubble:nth-child(4) { width: 140px; height: 140px; background: rgba(168, 85, 247, 0.2); bottom: 24%; right: 22%; animation-duration: 19s; animation-delay: 4s; }
+    .bubble:nth-child(5) { width: 90px; height: 90px; background: rgba(34, 197, 94, 0.16); top: 43%; left: 55%; animation-duration: 16s; animation-delay: 3s; }
+    .bubble:nth-child(6) { width: 100px; height: 100px; background: rgba(59, 130, 246, 0.14); top: 60%; right: 30%; animation-duration: 21s; animation-delay: 5s; }
+
+    @keyframes floatBubble {
+      0% { transform: translateY(0) translateX(0) scale(1); }
+      50% { transform: translateY(-24px) translateX(10px) scale(1.03); }
+      100% { transform: translateY(0) translateX(0) scale(1); }
+    }
+
+    .login-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 10;
+    }
+
+    .login-card {
+      width: min(420px, calc(100% - 32px));
+      background: rgba(15, 23, 42, 0.98);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 24px;
+      box-shadow: 0 30px 80px rgba(0,0,0,0.25);
+      padding: 32px;
+      text-align: center;
+    }
+
+    .login-card h2 {
+      margin: 0 0 12px;
+      font-size: 1.8rem;
+      color: var(--text);
+    }
+
+    .login-card label {
+      display: block;
+      text-align: left;
+      margin: 18px 0 8px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .login-card input {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      font-size: 1rem;
+    }
+
+    .login-card button {
+      width: 100%;
+      margin-top: 24px;
+      padding: 14px 18px;
+      border-radius: 16px;
+      border: 1px solid transparent;
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+      color: white;
+      font-size: 1rem;
+      font-weight: 700;
+      box-shadow: 0 18px 40px rgba(59, 130, 246, 0.22);
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+
+    .login-card button:hover {
+      transform: translateY(-1px);
+      background: linear-gradient(135deg, #1d4ed8, #2563eb);
+      box-shadow: 0 22px 48px rgba(59, 130, 246, 0.28);
+    }
+
+    .login-card .login-note {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.7;
+    }
+
+    .container {
+      position: relative;
+      z-index: 5;
+      max-width: 1180px;
+      margin: 0 auto;
+      background: var(--card);
+      padding: 28px;
+      border-radius: 28px;
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: 0 40px 120px rgba(0,0,0,0.24);
+    }
+
+    .hero-card {
+      position: relative;
+      z-index: 3;
+    }
+
+    .hero-actions,
+    .controls {
+      position: relative;
+      z-index: 4;
+    }
+
+    .hero-actions button,
+    .controls button {
+      pointer-events: auto;
+    }
+
+    .header-row {
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      gap: 24px;
+      align-items: start;
+      margin-bottom: 20px;
+    }
+
+    .header-row h1 {
+      margin: 0;
+      font-size: clamp(2rem, 2.4vw, 3rem);
+    }
+
+    .profile-card {
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 22px;
+      padding: 20px;
+      display: grid;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .profile-card .profile-header {
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.12em;
+    }
+
+    .profile-card strong {
+      display: block;
+      font-size: 1.2rem;
+      color: var(--text);
+    }
+
+    .profile-card button {
+      width: 100%;
+      padding: 12px 0;
+      border-radius: 14px;
+      background: #1f2937;
+      border: 1px solid rgba(59,130,246,0.24);
+      transition: background 0.2s ease;
+    }
+
+    .profile-card button:hover {
+      background: rgba(59,130,246,0.16);
+    }
+
+    .top-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 24px;
+      padding: 20px 32px;
+      background: rgba(10, 20, 40, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 32px;
+      margin-bottom: 26px;
+      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.12);
+    }
+
+    .hidden {
+      display: none !important;
+      pointer-events: none !important;
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .hero-actions,
+    .controls {
+      position: relative;
+      z-index: 2;
+    }
+
+    .hero-actions button,
+    .controls button {
+      position: relative;
+      z-index: 2;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.16);
+      color: var(--primary);
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .hero-card {
+      display: grid;
+      grid-template-columns: 1fr 240px;
+      gap: 24px;
+      background: linear-gradient(180deg, rgba(40, 49, 81, 0.92), rgba(12, 18, 35, 0.98));
+      border: 1px solid rgba(59, 130, 246, 0.14);
+      border-radius: 28px;
+      padding: 32px;
+      margin-bottom: 26px;
+      align-items: start;
+      box-shadow: 0 30px 80px rgba(5, 15, 40, 0.24);
+    }
+
+    .hero-copy h2 {
+      margin: 0 0 14px;
+      font-size: clamp(2.6rem, 3vw, 4rem);
+      line-height: 1.03;
+      letter-spacing: -0.04em;
+    }
+
+    .hero-tag {
+      margin: 0 0 18px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.12);
+      color: var(--primary);
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+
+    .hero-copy p {
+      margin: 0;
+      color: rgba(226, 232, 240, 0.82);
+      max-width: 560px;
+      line-height: 1.85;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 24px;
+    }
+
+    .hero-actions button {
+      padding: 14px 24px;
+      min-width: 170px;
+      border-radius: 16px;
+      border: 1px solid transparent;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .hero-actions .primary {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white;
+      box-shadow: 0 18px 40px rgba(59, 130, 246, 0.24);
+    }
+
+    .hero-actions .secondary {
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      border-color: rgba(255,255,255,0.14);
+    }
+
+    .hero-actions button:hover {
+      transform: translateY(-1px);
+    }
+
+    .feature-section {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(180px, 1fr));
+      gap: 18px;
+      margin-bottom: 28px;
+    }
+
+    .feature-card {
+      background: rgba(12, 22, 40, 0.92);
+      border: 1px solid rgba(59, 130, 246, 0.12);
+      border-radius: 28px;
+      padding: 26px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.16);
+      transition: transform 0.24s ease, border-color 0.24s ease, background 0.24s ease;
+    }
+
+    .feature-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(59, 130, 246, 0.3);
+      background: rgba(16, 28, 50, 0.98);
+    }
+
+    .feature-card h4 {
+      margin: 0 0 10px;
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+
+    .feature-card p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .page-footer {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 32px;
+      padding-top: 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      color: rgba(226, 232, 240, 0.66);
+      font-size: 0.95rem;
+    }
+
+    .page-footer span {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .top-nav span {
+      font-size: 1.05rem;
+      letter-spacing: 0.04em;
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .top-nav .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      box-shadow: 0 0 16px rgba(59, 130, 246, 0.45);
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      cursor: pointer;
+      transition: color 0.2s ease, transform 0.2s ease;
+      text-decoration: none;
+      position: relative;
+      font-size: 0.95rem;
+    }
+
+    .nav-links a::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -4px;
+      height: 2px;
+      background: transparent;
+      transition: background 0.2s ease;
+    }
+
+    .nav-links a:hover,
+    .nav-links a.active {
+      color: var(--primary);
+      transform: translateY(-1px);
+      font-weight: 700;
+    }
+
+    .nav-links a.active::after {
+      background: var(--primary);
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.95rem;
+      transition: color 0.2s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--primary);
+    }
+
+    .hero-card {
+      display: grid;
+      grid-template-columns: 1fr 220px;
+      gap: 24px;
+      background: linear-gradient(180deg, rgba(59,130,246,0.12), rgba(15,23,42,0.94));
+      border: 1px solid rgba(59,130,246,0.15);
+      border-radius: 24px;
+      padding: 28px;
+      margin-bottom: 24px;
+      align-items: center;
+    }
+
+    .hero-copy h2 {
+      margin: 0 0 12px;
+      font-size: clamp(2.3rem, 3vw, 3.4rem);
+      line-height: 1.02;
+    }
+
+    .hero-copy p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 560px;
+    }
+
+    .hero-stat {
+      display: grid;
+      gap: 14px;
+    }
+
+    .hero-stat div {
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .hero-stat strong {
+      display: block;
+      font-size: 1.45rem;
+      color: var(--text);
+    }
+
+    .hero-stat span {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .controls, .legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+      align-items: center;
+    }
+
+    .controls button {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white;
+      border: none;
+      padding: 14px 20px;
+      min-width: 160px;
+      border-radius: 18px;
+      cursor: pointer;
+      font-size: 0.98rem;
+      font-weight: 600;
+      transition: transform 0.18s ease, background 0.2s ease, box-shadow 0.2s ease;
+      box-shadow: 0 16px 36px rgba(59, 130, 246, 0.2);
+    }
+
+    .controls button:hover {
+      transform: translateY(-1px);
+      background: linear-gradient(135deg, var(--primary-dark), #1e40af);
+    }
+
+    .controls label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--muted);
+      font-weight: 500;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .controls label:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(59, 130, 246, 0.22);
+    }
+
+    .controls select {
+      -moz-appearance: none;
+      -webkit-appearance: none;
+      appearance: none;
+      padding: 10px 36px 10px 14px;
+      background: rgba(15, 23, 42, 0.96);
+      color: var(--text);
+      border: 1px solid rgba(59, 130, 246, 0.7);
+      border-radius: 12px;
+      min-width: 120px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+      cursor: pointer;
+      font-weight: 600;
+      background-image: linear-gradient(45deg, transparent 50%, var(--text) 50%), linear-gradient(135deg, transparent 50%, var(--text) 50%);
+      background-position: calc(100% - 16px) center, calc(100% - 12px) center;
+      background-size: 8px 8px, 8px 8px;
+      background-repeat: no-repeat;
+    }
+
+    .controls select:hover {
+      background: rgba(15, 23, 42, 1);
+    }
+
+    .controls select:focus {
+      outline: 2px solid rgba(59, 130, 246, 0.6);
+      outline-offset: 3px;
+    }
+
+    .controls select option {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .maze-layout {
+      display: grid;
+      grid-template-columns: minmax(320px, 560px) 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .maze {
+      display: grid;
+      gap: 6px;
+      width: fit-content;
+      padding: 18px;
+      background: rgba(15, 23, 42, 0.98);
+      border-radius: 22px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .cell {
+      width: 46px;
+      height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      font-weight: 700;
+      background: #0f172a;
+      color: #e2e8f0;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .cell:hover {
+      transform: translateY(-1px);
+    }
+
+    .wall { background: #1e293b; color: #cbd5e1; border: 1px solid #94a3b8; }
+    .start { background: #16a34a; color: white; }
+    .exit { background: #f97316; color: white; }
+    .path { background: #6366f1; color: white; }
+    .visited { background: #0ea5e9; color: white; }
+    .robot { background: #ef4444; color: white; transform: scale(1.04); }
+
+    .panel {
+      background: rgba(15, 23, 42, 0.98);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 22px;
+      padding: 24px;
+    }
+
+    .panel h3, .panel h4 {
+      margin: 0 0 16px;
+      color: var(--text);
+    }
+
+    .stats {
+      line-height: 1.8;
+      color: var(--text);
+    }
+
+    .stats strong {
+      color: var(--text);
+    }
+
+    .small {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-right: 10px;
+      font-size: 0.95rem;
+      color: var(--muted);
+    }
+
+    .legend-box {
+      width: 16px;
+      height: 16px;
+      border-radius: 6px;
+      display: inline-block;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+
+    .legend-box.start { background: #16a34a; }
+    .legend-box.exit { background: #f97316; }
+    .legend-box.wall { background: #1e293b; }
+    .legend-box.visited { background: #0ea5e9; }
+    .legend-box.path { background: #6366f1; }
+    .legend-box.robot { background: #ef4444; }
+
+    ul { padding-left: 18px; margin: 8px 0 0; color: var(--text); }
+
+    @media (max-width: 960px) {
+      .container {
+        padding: 24px;
+      }
+
+      .hero-card,
+      .maze-layout,
+      .feature-section,
+      .header-row {
+        grid-template-columns: 1fr;
+      }
+
+      .hero-card {
+        padding: 28px;
+      }
+
+      .feature-section {
+        grid-template-columns: 1fr;
+      }
+
+      .maze-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .top-nav {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .controls {
+        justify-content: center;
+      }
+
+      .controls button,
+      .controls label {
+        min-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="background-bubbles" aria-hidden="true">
+    <span class="bubble"></span>
+    <span class="bubble"></span>
+    <span class="bubble"></span>
+    <span class="bubble"></span>
+    <span class="bubble"></span>
+    <span class="bubble"></span>
+  </div>
+
+  <div id="loginScreen" class="login-screen">
+    <div class="login-card">
+      <h2>Maze Robot Portal</h2>
+      <p class="small">Sign in to explore the simulator and track your profile activity.</p>
+      <label for="usernameInput">Username</label>
+      <input id="usernameInput" type="text" placeholder="Enter your name" />
+      <label for="passwordInput">Password</label>
+      <input id="passwordInput" type="password" placeholder="Enter any password" />
+      <button id="loginButton" type="button">Login</button>
+    </div>
+  </div>
+
+  <div id="appContainer" class="container hidden">
+    <div class="top-nav">
+      <span>Maze Solver Lab</span>
+      <div class="nav-links">
+        <a href="#">Home</a>
+        <a href="#">Simulator</a>
+        <a href="#">Profile</a>
+      </div>
+    </div>
+
+    <div class="hero-card">
+      <div class="hero-copy">
+        <h2>Maze-Solving Robot Simulator</h2>
+        <p>Experience a polished robotics navigation demo built for academic presentation, with pathfinding visualization, backtracking intelligence, random maze generation, and performance statistics.</p>
+      </div>
+      <div class="hero-stat">
+        <div>
+          <strong>Interactive</strong>
+          <span>Use controls to generate, solve, and animate mazes.</span>
+        </div>
+        <div>
+          <strong>Educational</strong>
+          <span>Understand algorithm flow with clear stats and path coordinates.</span>
+        </div>
+      </div>
+    </div>
+    <div class="hero-actions">
+      <button class="primary" type="button" id="heroLoadMaze1">Load Maze 1</button>
+      <button class="secondary" type="button" id="heroSolveMaze">Solve Maze</button>
+    </div>
+
+    <div class="feature-section">
+      <div class="feature-card">
+        <h4>Real-Time Algorithm</h4>
+        <p>Visualize the solver exploring the maze step-by-step, with backtracking and shortest path insights.</p>
+      </div>
+      <div class="feature-card">
+        <h4>Custom Maze Generation</h4>
+        <p>Generate random mazes of varying size, add obstacles, and test the robot’s navigation logic.</p>
+      </div>
+      <div class="feature-card">
+        <h4>Professional UI</h4>
+        <p>Modern dashboard layout, responsive controls, and rich statistics designed for presentation.</p>
+      </div>
+    </div>
+
+    <div class="header-row">
+      <div>
+        <h1>Simulator Dashboard</h1>
+        <p class="small">A polished experience for robotics and algorithm demonstrations.</p>
+      </div>
+      <div class="profile-card" id="profileCard">
+        <div class="profile-header">Active Profile</div>
+        <div><strong id="profileName">Guest</strong></div>
+        <div id="profileRole">Student | Robotics</div>
+        <div id="profileStatus">Logged out</div>
+        <button id="logoutButton" type="button">Logout</button>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="loadMaze1" type="button">Load Maze 1</button>
+      <button id="loadMaze2" type="button">Load Maze 2</button>
+      <button id="genMaze" type="button">Generate Random Maze</button>
+      <button id="addObs" type="button">Add Obstacles</button>
+      <button id="solveMazeBtn" type="button">Solve Maze</button>
+      <button id="animatePathBtn" type="button">Animate Robot</button>
+      <button id="resetMazeBtn" type="button">Reset</button>
+      <label>
+        Size:
+        <select id="sizeSelect">
+          <option value="5">5x5</option>
+          <option value="6">6x6</option>
+          <option value="7">7x7</option>
+        </select>
+      </label>
+    </div>
+    <p class="small">Note: Size selection affects only Generate Random Maze, not fixed Maze 1/2 templates.</p>
+
+    <div class="legend">
+      <span class="legend-item"><span class="legend-box start"></span> Start</span>
+      <span class="legend-item"><span class="legend-box exit"></span> Exit</span>
+      <span class="legend-item"><span class="legend-box wall"></span> Wall</span>
+      <span class="legend-item"><span class="legend-box visited"></span> Visited</span>
+      <span class="legend-item"><span class="legend-box path"></span> Path</span>
+      <span class="legend-item"><span class="legend-box robot"></span> Robot</span>
+    </div>
+
+    <div class="maze-layout">
+      <div id="maze" class="maze"></div>
+      <div class="panel">
+        <h3>Simulation Status</h3>
+        <div class="stats" id="stats"></div>
+        <h4>Path Coordinates</h4>
+        <ul id="pathList"></ul>
+      </div>
+    </div>
+
+    <div class="page-footer">
+      <span>Maze Robot Simulator</span>
+      <span>Designed by Ishant Raj</span>
+    </div>
+  </div>
+
+  <script>
+    const mazeTemplates = {
+      1: [
+        ['S', '.', '.', '.', '.'],
+        ['.', '#', '.', '#', '.'],
+        ['.', '.', '.', '.', '.'],
+        ['#', '.', '#', '.', '.'],
+        ['.', '.', '.', '.', 'E'],
+      ],
+      2: [
+        ['S', '#', '.', '.', '.'],
+        ['.', '#', '.', '#', '.'],
+        ['.', '.', '.', '.', '.'],
+        ['.', '#', '#', '.', '.'],
+        ['.', '.', '.', '.', 'E'],
+      ]
+    };
+
+    let currentMaze = null;
+    let baseMaze = null;
+    let solution = [];
+    let visitedCells = [];
+    let currentSize = 5;
+    let stats = { recursiveCalls: 0, visitedCells: 0, backtracks: 0, pathLength: 0, solved: false };
+
+    function cloneMaze(maze) {
+      return maze.map(row => [...row]);
+    }
+
+    function renderMaze(maze) {
+      const container = document.getElementById('maze');
+      container.innerHTML = '';
+      container.style.gridTemplateColumns = `repeat(${maze[0].length}, 42px)`;
+      maze.forEach((row) => {
+        row.forEach((cell) => {
+          const div = document.createElement('div');
+          div.className = 'cell';
+          if (cell === '#') div.classList.add('wall');
+          if (cell === 'S') div.classList.add('start');
+          if (cell === 'E') div.classList.add('exit');
+          if (cell === '*') div.classList.add('path');
+          if (cell === 'V') div.classList.add('visited');
+          if (cell === 'R') div.classList.add('robot');
+          div.textContent = cell === 'R' ? '🤖' : cell === 'V' ? '•' : cell;
+          container.appendChild(div);
+        });
+      });
+    }
+
+    function updateStats() {
+      const statsBox = document.getElementById('stats');
+      const pathList = document.getElementById('pathList');
+      statsBox.innerHTML = `
+        <strong>Recursive Calls:</strong> ${stats.recursiveCalls}<br/>
+        <strong>Visited Cells:</strong> ${stats.visitedCells}<br/>
+        <strong>Backtracks:</strong> ${stats.backtracks}<br/>
+        <strong>Path Length:</strong> ${stats.pathLength}<br/>
+        <strong>Status:</strong> ${stats.solved ? 'Solved' : 'Not Solved yet'}
+      `;
+
+      if (solution.length) {
+        pathList.innerHTML = solution.map(([r, c]) => `<li>(${r}, ${c})</li>`).join('');
+      } else {
+        pathList.innerHTML = '<li>No path yet</li>';
+      }
+    }
+
+    function loadMaze(number) {
+      currentMaze = cloneMaze(mazeTemplates[number]);
+      baseMaze = cloneMaze(currentMaze);
+      solution = [];
+      visitedCells = [];
+      stats = { recursiveCalls: 0, visitedCells: 0, backtracks: 0, pathLength: 0, solved: false };
+      renderMaze(currentMaze);
+      updateStats();
+    }
+
+    function generateRandomMaze() {
+      const size = Number(document.getElementById('sizeSelect').value);
+      currentSize = size;
+      const maze = Array.from({ length: size }, () => Array(size).fill('.'));
+      maze[0][0] = 'S';
+      maze[size - 1][size - 1] = 'E';
+
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (maze[r][c] === 'S' || maze[r][c] === 'E') continue;
+          if (Math.random() < 0.28) {
+            maze[r][c] = '#';
+          }
+        }
+      }
+
+      for (let i = 0; i < size; i++) {
+        if (maze[0][i] === '#') maze[0][i] = '.';
+        if (maze[i][0] === '#') maze[i][0] = '.';
+        if (maze[size - 1][i] === '#') maze[size - 1][i] = '.';
+        if (maze[i][size - 1] === '#') maze[i][size - 1] = '.';
+      }
+
+      currentMaze = maze;
+      baseMaze = cloneMaze(currentMaze);
+      solution = [];
+      visitedCells = [];
+      stats = { recursiveCalls: 0, visitedCells: 0, backtracks: 0, pathLength: 0, solved: false };
+      renderMaze(currentMaze);
+      updateStats();
+    }
+
+    function addObstacles() {
+      if (!currentMaze) loadMaze(1);
+      const maze = cloneMaze(currentMaze);
+      const size = maze.length;
+      let placed = 0;
+      while (placed < 4) {
+        const r = Math.floor(Math.random() * size);
+        const c = Math.floor(Math.random() * size);
+        if (maze[r][c] !== 'S' && maze[r][c] !== 'E' && maze[r][c] !== '#') {
+          maze[r][c] = '#';
+          placed += 1;
+        }
+      }
+      currentMaze = maze;
+      baseMaze = cloneMaze(currentMaze);
+      solution = [];
+      visitedCells = [];
+      stats = { recursiveCalls: 0, visitedCells: 0, backtracks: 0, pathLength: 0, solved: false };
+      renderMaze(currentMaze);
+      updateStats();
+    }
+
+    function resetMaze() {
+      if (!baseMaze) return;
+      currentMaze = cloneMaze(baseMaze);
+      solution = [];
+      visitedCells = [];
+      stats = { recursiveCalls: 0, visitedCells: 0, backtracks: 0, pathLength: 0, solved: false };
+      renderMaze(currentMaze);
+      updateStats();
+    }
+
+    function renderBlankMaze(size) {
+      const maze = Array.from({ length: size }, () => Array(size).fill('.'));
+      maze[0][0] = 'S';
+      maze[size - 1][size - 1] = 'E';
+      currentMaze = maze;
+      baseMaze = cloneMaze(currentMaze);
+      solution = [];
+      visitedCells = [];
+      stats = { recursiveCalls: 0, visitedCells: 0, backtracks: 0, pathLength: 0, solved: false };
+      renderMaze(currentMaze);
+      updateStats();
+    }
+
+    function findStart(maze) {
+      for (let r = 0; r < maze.length; r++) {
+        for (let c = 0; c < maze[0].length; c++) {
+          if (maze[r][c] === 'S') return [r, c];
+        }
+      }
+      return null;
+    }
+
+    function solveMaze() {
+      if (!currentMaze) {
+        loadMaze(1);
+      }
+      const grid = cloneMaze(currentMaze);
+      const rows = grid.length;
+      const cols = grid[0].length;
+      const visited = Array.from({ length: rows }, () => Array(cols).fill(false));
+      const path = [];
+      visitedCells = [];
+      solution = [];
+      stats = { recursiveCalls: 0, visitedCells: 0, backtracks: 0, pathLength: 0, solved: false };
+      let solved = false;
+
+      function backtrack(r, c) {
+        stats.recursiveCalls += 1;
+        visited[r][c] = true;
+        visitedCells.push([r, c]);
+        stats.visitedCells = visitedCells.length;
+        path.push([r, c]);
+
+        if (grid[r][c] === 'E') {
+          solution = path.map(([x, y]) => [x, y]);
+          stats.pathLength = solution.length;
+          stats.solved = true;
+          solved = true;
+          return true;
+        }
+
+        const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        for (const [dr, dc] of directions) {
+          const nr = r + dr;
+          const nc = c + dc;
+          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && !visited[nr][nc] && grid[nr][nc] !== '#') {
+            if (backtrack(nr, nc)) return true;
+            stats.backtracks += 1;
+          }
+        }
+
+        path.pop();
+        return false;
+      }
+
+      const start = findStart(grid);
+      if (start) {
+        backtrack(start[0], start[1]);
+      }
+
+      if (solved) {
+        const display = cloneMaze(grid);
+        visitedCells.forEach(([r, c]) => {
+          if (display[r][c] !== 'S' && display[r][c] !== 'E') {
+            display[r][c] = 'V';
+          }
+        });
+        solution.forEach(([r, c]) => {
+          if (display[r][c] !== 'S' && display[r][c] !== 'E') {
+            display[r][c] = '*';
+          }
+        });
+        renderMaze(display);
+      } else {
+        renderMaze(grid);
+      }
+
+      updateStats();
+      return solved;
+    }
+
+    function delay(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    async function animatePath() {
+      if (!solution.length) {
+        const solved = solveMaze();
+        if (!solved) return;
+      }
+
+      const display = cloneMaze(currentMaze);
+      visitedCells.forEach(([r, c]) => {
+        if (display[r][c] !== 'S' && display[r][c] !== 'E') {
+          display[r][c] = 'V';
+        }
+      });
+      renderMaze(display);
+      await delay(300);
+
+      for (const [r, c] of solution) {
+        const frame = cloneMaze(display);
+        if (frame[r][c] !== 'S' && frame[r][c] !== 'E') {
+          frame[r][c] = 'R';
+        }
+        renderMaze(frame);
+        await delay(250);
+      }
+
+      const final = cloneMaze(display);
+      solution.forEach(([r, c]) => {
+        if (final[r][c] !== 'S' && final[r][c] !== 'E') {
+          final[r][c] = '*';
+        }
+      });
+      renderMaze(final);
+      updateStats();
+    }
+
+    function showApp() {
+      const loginScreen = document.getElementById('loginScreen');
+      const appContainer = document.getElementById('appContainer');
+      loginScreen.classList.add('hidden');
+      appContainer.classList.remove('hidden');
+      loginScreen.style.display = 'none';
+      appContainer.style.display = 'block';
+    }
+
+    function updateProfile(userName) {
+      document.getElementById('profileName').textContent = userName;
+      document.getElementById('profileStatus').textContent = 'Logged in';
+      document.getElementById('profileRole').textContent = 'Student | Robotics';
+    }
+
+    function loginUser() {
+      const userName = document.getElementById('usernameInput').value.trim();
+      const password = document.getElementById('passwordInput').value;
+      if (!userName || !password) {
+        alert('Please enter both username and password.');
+        return;
+      }
+      updateProfile(userName);
+      showApp();
+    }
+
+    function logoutUser() {
+      const loginScreen = document.getElementById('loginScreen');
+      const appContainer = document.getElementById('appContainer');
+      loginScreen.classList.remove('hidden');
+      appContainer.classList.add('hidden');
+      loginScreen.style.display = 'flex';
+      appContainer.style.display = 'none';
+      document.getElementById('usernameInput').value = '';
+      document.getElementById('passwordInput').value = '';
+      document.getElementById('profileName').textContent = 'Guest';
+      document.getElementById('profileRole').textContent = 'Student | Robotics';
+      document.getElementById('profileStatus').textContent = 'Logged out';
+    }
+
+    function initMazeSimulator() {
+      console.log('Maze simulator initialized');
+      document.getElementById('loadMaze1').addEventListener('click', () => loadMaze(1));
+      document.getElementById('loadMaze2').addEventListener('click', () => loadMaze(2));
+      document.getElementById('genMaze').addEventListener('click', generateRandomMaze);
+      document.getElementById('addObs').addEventListener('click', addObstacles);
+      document.getElementById('solveMazeBtn').addEventListener('click', solveMaze);
+      document.getElementById('animatePathBtn').addEventListener('click', animatePath);
+      document.getElementById('resetMazeBtn').addEventListener('click', resetMaze);
+      document.getElementById('heroLoadMaze1').addEventListener('click', () => loadMaze(1));
+      document.getElementById('heroSolveMaze').addEventListener('click', solveMaze);
+      const sizeSelect = document.getElementById('sizeSelect');
+      currentSize = Number(sizeSelect.value);
+      sizeSelect.addEventListener('change', (event) => {
+        currentSize = Number(event.target.value);
+        renderBlankMaze(currentSize);
+      });
+      document.getElementById('loginButton').addEventListener('click', loginUser);
+      document.getElementById('logoutButton').addEventListener('click', logoutUser);
+
+      const navLinks = document.querySelectorAll('.nav-links a');
+      navLinks.forEach(link => {
+        link.addEventListener('click', (event) => {
+          event.preventDefault();
+          navLinks.forEach(item => item.classList.remove('active'));
+          link.classList.add('active');
+          const text = link.textContent.trim();
+
+          if (text === 'Home') {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else if (text === 'Simulator') {
+            document.getElementById('maze').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else if (text === 'Profile') {
+            document.getElementById('profileCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        });
+      });
+
+      renderBlankMaze(currentSize);
+    }
+
+    document.addEventListener('DOMContentLoaded', initMazeSimulator);
+  </script>
+</body>
+</html>
